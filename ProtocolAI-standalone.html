@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ProtocolAI Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: lab-bench split — inputs on the left as a numbered sequence, the generated protocol as a document on the right */
+:root {
+  --navy: #152B4A;
+  --mint: #27B7B0;
+  --bg: #F7F9FC;
+  --surface: #FDFEFF;
+  --surface-2: #EEF3F8;
+  --ink: #152B4A;
+  --body: #46566E;
+  --muted: #6B7A90;
+  --line: #DCE3EC;
+  --accent-text: #0F7C77;
+  --tint: #E4F6F5;
+  --on-mint: #10233D;
+  --warn-bg: #FFF4E0;
+  --warn-ink: #8A5300;
+  --warn-line: #F2C77A;
+  --ok-bg: #E4F6EC;
+  --ok-ink: #17703F;
+  --font-ui: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', Arial, sans-serif;
+  --font-display: 'Space Grotesk', 'Noto Sans KR', Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --navy: #0B1628; --bg: #0E1828; --surface: #142238; --surface-2: #1B2C46; --ink: #E7EEF6; --body: #BCC8D8;
+    --muted: #8E9DB2; --line: #2A3D5A; --accent-text: #5FD3CC; --tint: #133A44; --on-mint: #0B1A2C;
+    --warn-bg: #3A2C12; --warn-ink: #F5C772; --warn-line: #6B5220; --ok-bg: #133524; --ok-ink: #7FD9A6; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --navy: #0B1628; --bg: #0E1828; --surface: #142238; --surface-2: #1B2C46; --ink: #E7EEF6; --body: #BCC8D8;
+  --muted: #8E9DB2; --line: #2A3D5A; --accent-text: #5FD3CC; --tint: #133A44; --on-mint: #0B1A2C;
+  --warn-bg: #3A2C12; --warn-ink: #F5C772; --warn-line: #6B5220; --ok-bg: #133524; --ok-ink: #7FD9A6; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+@media (max-width: 600px) { .topbar .note { display: none; } }
+body { background: var(--bg); color: var(--body); font-family: var(--font-ui); font-size: 15px; line-height: 1.6; }
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+/* top bar */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--navy); }
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--navy); color: #EAF2FA; }
+.topbar-in { max-width: 1320px; margin: 0 auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.logo { font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: -0.5px; color: #F4F8FC; }
+.logo span { color: var(--mint); }
+.proto { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; color: #8FE0DB; border: 1.5px dashed #3FA9A3; border-radius: 999px; padding: 2px 10px; }
+.topbar .sp { flex: 1; }
+.topbar .note { font-size: 13px; color: #A9BACF; }
+
+/* shell */
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 920px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+
+/* input panel */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.inputs { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 72px); }
+@media (max-width: 920px) { .inputs { position: static; } }
+.panel-h { padding: 18px 22px 14px; border-bottom: 1px solid var(--line); }
+.panel-h h1 { margin: 0; font-size: 19px; color: var(--ink); text-wrap: balance; }
+.panel-h p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.form-scroll { max-height: calc(100vh - 250px); overflow-y: auto; }
+@media (max-width: 920px) { .form-scroll { max-height: none; } }
+.blk { padding: 18px 22px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+.blk-h { display: flex; align-items: center; gap: 10px; }
+.n { width: 24px; height: 24px; border-radius: 50%; background: var(--mint); color: var(--on-mint); font-family: var(--font-display);
+  font-weight: 700; font-size: 13px; display: grid; place-items: center; flex-shrink: 0; }
+.blk-h h2 { margin: 0; font-size: 15px; color: var(--ink); }
+.blk-h small { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+.types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.type { text-align: left; border: 1.5px solid var(--line); background: var(--surface); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.type b { display: block; color: var(--ink); font-size: 14px; }
+.type span { font-size: 12px; color: var(--muted); }
+.type[aria-pressed="true"] { border-color: var(--mint); background: var(--tint); }
+.type[aria-pressed="true"] b { color: var(--accent-text); }
+.type:disabled { cursor: not-allowed; opacity: .55; border-style: dashed; }
+
+label.f { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink); }
+input[type="text"], textarea, input[type="number"] { width: 100%; border: 1.5px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 12px; }
+textarea { resize: vertical; min-height: 64px; }
+input:focus, textarea:focus { border-color: var(--mint); outline: none; }
+
+.inv-group { display: grid; gap: 6px; }
+.inv-group > p { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1.5px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px 4px 10px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip .box { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--muted); display: grid; place-items: center; font-size: 10px; line-height: 1; }
+.chip[aria-pressed="true"] { border-color: var(--mint); background: var(--tint); color: var(--accent-text); font-weight: 500; }
+.chip[aria-pressed="true"] .box { background: var(--mint); border-color: var(--mint); color: var(--on-mint); }
+.chip .ess { font-size: 10px; font-weight: 700; color: var(--warn-ink); }
+
+.seg { display: flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: var(--surface); padding: 7px 4px; font-size: 13px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--navy); color: #F4F8FC; font-weight: 700; }
+:root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--on-mint); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg button[aria-pressed="true"] { background: var(--mint); color: var(--on-mint); } }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.stepper { display: flex; align-items: center; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+.stepper button { border: 0; background: transparent; width: 36px; height: 36px; cursor: pointer; font-size: 18px; color: var(--ink); }
+.stepper input { border: 0; background: transparent; text-align: center; padding: 0; font-variant-numeric: tabular-nums; }
+
+.gen { padding: 16px 22px 20px; display: grid; gap: 8px; }
+.btn-gen { border: 0; border-radius: 12px; background: var(--mint); color: var(--on-mint); font-weight: 700; font-size: 16px; padding: 12px; cursor: pointer; }
+.btn-gen:hover { filter: brightness(1.05); }
+.gen p { margin: 0; font-size: 12px; color: var(--muted); text-align: center; }
+
+/* result */
+.result { display: grid; gap: 16px; min-width: 0; }
+.stale { display: flex; align-items: center; gap: 10px; background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.stale button { margin-left: auto; border: 0; background: var(--warn-ink); color: var(--warn-bg); border-radius: 8px; padding: 4px 12px; font-weight: 700; cursor: pointer; }
+.doc { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.doc-h { padding: 22px 26px 18px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+.eyebrow { font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--accent-text); }
+.doc-h h2 { margin: 0; font-size: 24px; line-height: 1.3; color: var(--ink); text-wrap: balance; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--body); font-variant-numeric: tabular-nums; }
+.pill.ok { background: var(--ok-bg); color: var(--ok-ink); font-weight: 700; }
+.pill.warn { background: var(--warn-bg); color: var(--warn-ink); font-weight: 700; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.tbtn { border: 1.5px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.tbtn:hover { border-color: var(--mint); }
+
+.tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); padding: 0 18px; background: var(--surface); position: sticky; top: calc(env(safe-area-inset-top, 0px) + 56px); z-index: 2; }
+.tabs a { white-space: nowrap; padding: 10px 10px; font-size: 13px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a:hover { color: var(--accent-text); border-bottom-color: var(--mint); }
+
+.alerts { padding: 16px 26px 0; display: grid; gap: 8px; }
+.alert { border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.alert.warn { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); }
+.alert.info { background: var(--tint); color: var(--accent-text); }
+.alert b { display: block; margin-bottom: 2px; }
+.alert ul { margin: 0; padding-left: 18px; }
+
+.sec { padding: 20px 26px; border-bottom: 1px solid var(--line); scroll-margin-top: 120px; }
+.sec:last-child { border-bottom: 0; }
+.sec-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.sec-h .k { font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--accent-text); }
+.sec-h h3 { margin: 0; font-size: 17px; color: var(--ink); }
+.sec p { margin: 0; }
+.goal { font-size: 16px; color: var(--ink); }
+.goal-sub { margin-top: 6px !important; font-size: 14px; color: var(--muted); }
+
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.item { color: var(--ink); font-weight: 500; }
+.st { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.st.have { background: var(--ok-bg); color: var(--ok-ink); }
+.st.miss { background: var(--warn-bg); color: var(--warn-ink); }
+.st.opt { background: var(--surface-2); color: var(--muted); }
+td .alt { display: block; font-size: 12px; color: var(--muted); }
+
+.ctrls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.ctrl { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
+.ctrl b { color: var(--ink); font-size: 14px; display: block; }
+.ctrl span { font-size: 13px; }
+.ctrl .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--accent-text); margin-bottom: 2px; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.day { font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; color: var(--muted); padding: 10px 0 6px; }
+.step { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.step input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--mint); }
+.step b { color: var(--ink); font-size: 15px; }
+.step .d { font-size: 14px; }
+.step.done b, .step.done .d { text-decoration: line-through; color: var(--muted); }
+.dur { font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--accent-text); background: var(--tint); border-radius: 999px; padding: 2px 10px; font-variant-numeric: tabular-nums; }
+.adj { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--warn-ink); background: var(--warn-bg); border-radius: 6px; padding: 0 6px; }
+.progress { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+.bar { flex: 1; height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--mint); width: 0; transition: width .3s; }
+
+.ana { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.ana li::marker { color: var(--mint); }
+code.f { font-family: var(--font-display); font-size: 13px; background: var(--surface-2); padding: 1px 6px; border-radius: 6px; color: var(--ink); }
+
+.lit { border: 1.5px dashed var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 6px; }
+.lit b { color: var(--ink); }
+.lit .sk { height: 10px; border-radius: 5px; background: var(--surface-2); }
+.foot { font-size: 12px; color: var(--muted); text-align: center; }
+
+.gen-overlay { position: absolute; inset: 0; background: color-mix(in srgb, var(--surface) 80%, transparent); display: grid; place-items: center; font-weight: 700; color: var(--accent-text); border-radius: 18px; }
+.doc { position: relative; }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--navy); color: #F4F8FC; padding: 8px 16px; border-radius: 10px; font-size: 14px; z-index: 20; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+
+/* free-entry ("기타") controls */
+.addrow { display: flex; gap: 6px; }
+.addrow input { flex: 1; min-width: 0; padding: 6px 10px; font-size: 13px; border: 1.5px dashed var(--line); background: var(--bg); border-radius: 10px; }
+.addrow input:focus { border-style: solid; border-color: var(--mint); outline: none; }
+.addrow button { border: 1.5px solid var(--mint); background: var(--tint); color: var(--accent-text); border-radius: 10px; padding: 0 14px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.chip.user { border-style: dashed; border-color: var(--mint); background: var(--tint); color: var(--accent-text); cursor: default; padding-right: 4px; }
+.chip.user .x { border: 0; background: transparent; color: var(--accent-text); width: 20px; height: 20px; border-radius: 50%; cursor: pointer; font-size: 14px; line-height: 1; display: grid; place-items: center; }
+.chip.user .x:hover { background: var(--surface); }
+.chip.user .lbl { font-size: 10px; font-weight: 700; opacity: .8; }
+.type.other { border-style: dashed; }
+.custom-type { display: grid; gap: 4px; }
+.sub-h { font-size: 13px; font-weight: 500; color: var(--ink); display: flex; justify-content: space-between; gap: 8px; }
+.sub-h small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-list:empty { display: none; }
+.days-custom { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.days-custom input { width: 80px; }
+.treat { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+.treat .pill { background: var(--tint); color: var(--accent-text); }
+</style>
+</head>
+<body>
+
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="logo">Protocol<span>AI</span></div>
+    <span class="proto">PROTOTYPE</span>
+    <span class="sp"></span>
+    <span class="note">규칙 기반 예시 생성 · AI 미연동 단계</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- INPUTS -->
+  <section class="panel inputs" aria-label="실험 조건 입력">
+    <div class="panel-h">
+      <h1>새 프로토콜 설계</h1>
+      <p>예시 값이 채워져 있습니다. 바꿔서 직접 생성해 보세요.</p>
+    </div>
+    <div class="form-scroll">
+      <div class="blk">
+        <div class="blk-h"><span class="n">1</span><h2>실험 종류</h2></div>
+        <div class="types" id="types"></div>
+        <label class="custom-type f" for="customName" id="customWrap" hidden>실험 이름 직접 입력
+          <input type="text" id="customName" placeholder="예: Immunoprecipitation, ChIP, 동물 행동 실험">
+        </label>
+      </div>
+      <div class="blk">
+        <div class="blk-h"><span class="n">2</span><h2>연구 목적</h2></div>
+        <label class="f" for="target"><span id="targetLabel">타깃</span><input type="text" id="target"></label>
+        <label class="f" for="purpose">무엇을 확인하고 싶나요?<textarea id="purpose" rows="2"></textarea></label>
+      </div>
+      <div class="blk">
+        <div class="blk-h"><span class="n">3</span><h2>보유 시약 및 장비</h2><small><span class="ess">필수</span> 표시 = 꼭 필요한 항목</small></div>
+        <div id="inventory" style="display:grid;gap:12px">
+          <div class="inv-group"><p>시약</p><div class="chips" id="inv-r"></div>
+            <div class="addrow"><input type="text" id="add-r" placeholder="기타 시약 직접 입력 (예: Tween-20)" aria-label="기타 시약 직접 입력"><button type="button" data-add="시약">추가</button></div></div>
+          <div class="inv-group"><p>장비</p><div class="chips" id="inv-e"></div>
+            <div class="addrow"><input type="text" id="add-e" placeholder="기타 장비 직접 입력 (예: 초음파 분쇄기)" aria-label="기타 장비 직접 입력"><button type="button" data-add="장비">추가</button></div></div>
+        </div>
+      </div>
+      <div class="blk">
+        <div class="blk-h"><span class="n">4</span><h2>실험 제약 조건</h2></div>
+        <div class="f" style="display:grid;gap:4px;font-size:13px;font-weight:500;color:var(--ink)">사용 가능한 기간
+          <div class="seg" id="days" role="group" aria-label="사용 가능한 기간"></div>
+          <div class="days-custom" id="daysCustomWrap" hidden><input type="number" id="daysCustom" min="1" max="60" aria-label="기간 직접 입력 (일)"> 일</div>
+        </div>
+        <div class="row2">
+          <label class="f" for="samples"><span id="samplesLabel">샘플 수</span>
+            <div class="stepper"><button type="button" id="sMinus" aria-label="샘플 수 줄이기">−</button><input type="number" id="samples" min="1" max="96"><button type="button" id="sPlus" aria-label="샘플 수 늘리기">+</button></div>
+          </label>
+          <div class="f" style="display:grid;gap:4px;font-size:13px;font-weight:500;color:var(--ink)">예산
+            <div class="seg" id="budget" role="group" aria-label="예산"></div>
+          </div>
+        </div>
+        <div style="display:grid;gap:6px">
+          <div class="sub-h">처리 조건 <small>농도·시간·자극 등</small></div>
+          <div class="tag-list" id="treatList"></div>
+          <div class="addrow"><input type="text" id="add-treat" placeholder="예: 0, 1, 5, 10 µM / 24시간" aria-label="처리 조건 직접 입력"><button type="button" data-addlist="treat">추가</button></div>
+        </div>
+        <div style="display:grid;gap:6px">
+          <div class="sub-h">기타 제약 조건 <small>직접 입력</small></div>
+          <div class="tag-list" id="consList"></div>
+          <div class="addrow"><input type="text" id="add-cons" placeholder="예: 주말 작업 불가, 공용 장비 오후만 예약" aria-label="기타 제약 조건 직접 입력"><button type="button" data-addlist="cons">추가</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="gen">
+      <button class="btn-gen" id="genBtn" type="button">프로토콜 초안 생성 →</button>
+      <p>입력값을 규칙에 따라 조합한 예시 초안입니다. 실제 실험 전 지도교수·선배 연구자와 검토하세요.</p>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section class="result" aria-label="생성된 프로토콜">
+    <div class="stale" id="stale" hidden>입력이 바뀌었습니다. 결과에 반영하려면 다시 생성하세요.<button type="button" id="regen">다시 생성</button></div>
+    <article class="doc" id="doc"></article>
+    <p class="foot">ProtocolAI 웹 프로토타입 · 표준 실험 조건을 바탕으로 한 예시이며, 문헌 근거 연동 전 단계입니다.</p>
+  </section>
+</main>
+
+<script>
+(() => {
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (min) => min >= 600 ? '밤새 (16시간)' : min >= 60 ? (min % 60 ? `${Math.floor(min/60)}시간 ${min%60}분` : `${min/60}시간`) : `${min}분`;
+
+/* ---------- experiment knowledge (standard, textbook-level conditions) ---------- */
+const TYPES = {
+  wb: {
+    name: 'Western blot', sub: '단백질 발현 확인',
+    targetLabel: '타깃 단백질', unit: '샘플(레인) 수',
+    example: { target: 'p-ERK', purpose: '약물 처리 후 ERK 인산화 변화를 대조군과 비교', samples: 6, days: 2, budget: 'low',
+      have: ['ripa','inhib','bca','gel','pvdf','ab1','ab2','ecl','milk','sds','wet','imager'] },
+    inventory: [
+      { id:'ripa', name:'RIPA lysis buffer', cat:'시약', ess:true, alt:'NP-40 buffer로 대체 가능' },
+      { id:'inhib', name:'Protease·phosphatase inhibitor', cat:'시약', ess:true, alt:'인산화 타깃이면 phosphatase inhibitor 필수' },
+      { id:'bca', name:'BCA assay kit', cat:'시약', ess:true, alt:'Bradford assay로 대체 가능' },
+      { id:'gel', name:'SDS-PAGE gel (precast)', cat:'시약', ess:true, alt:'acrylamide로 직접 캐스팅' },
+      { id:'pvdf', name:'PVDF membrane', cat:'시약', ess:true, alt:'Nitrocellulose membrane' },
+      { id:'ab1', name:'1차 항체', cat:'시약', ess:true, alt:'타깃 특이 항체 구매 필요 (가장 오래 걸리는 항목)', dyn:true },
+      { id:'ab2', name:'HRP 2차 항체', cat:'시약', ess:true, alt:'1차 항체 숙주(rabbit/mouse)에 맞춰 준비' },
+      { id:'ecl', name:'ECL substrate', cat:'시약', ess:true, alt:'연구실 공용 ECL 확인' },
+      { id:'milk', name:'Skim milk', cat:'시약', ess:false },
+      { id:'bsa', name:'BSA', cat:'시약', ess:false },
+      { id:'sds', name:'전기영동 장치', cat:'장비', ess:true, alt:'인접 연구실 장비 대여' },
+      { id:'wet', name:'Wet transfer 장치', cat:'장비', ess:false },
+      { id:'semi', name:'Semi-dry transfer 장치', cat:'장비', ess:false },
+      { id:'imager', name:'화학발광 이미저', cat:'장비', ess:true, alt:'X-ray film 현상 또는 공용 이미저' },
+    ],
+    build(c) {
+      const phos = /^p[-\s]|phospho|인산/i.test(c.target);
+      const total = phos ? c.target.replace(/^p[-\s]?/i, '').replace(/phospho-?/i, '') : '';
+      const adj = []; const alerts = [];
+      const blocking = phos ? '5% BSA / TBST' : (c.budget === 'low' || !c.has('bsa') ? '5% skim milk / TBST' : '5% BSA / TBST');
+      if (phos) adj.push('인산화 타깃: milk의 casein(인단백질)이 배경을 높일 수 있어 BSA로 blocking');
+      if (phos && !c.has('bsa')) alerts.push(['BSA 미보유', '인산화 단백질 검출에는 BSA blocking이 권장됩니다. BSA를 준비하거나 milk 사용 시 배경 신호를 확인하세요.']);
+      const semi = c.has('semi'); const wet = c.has('wet');
+      const shortDay = c.days < 2;
+      const primary = shortDay ? { t: 120, label: '실온 2시간', adj: true } : { t: 960, label: '4 °C overnight' };
+      if (shortDay) adj.push('기간 1일: 1차 항체를 4 °C overnight 대신 실온 2시간으로 단축 (신호 약하면 농도 조정)');
+      const lanes = c.samples + 2; const gels = Math.ceil(lanes / 15);
+      const steps = [
+        { day: 1, t: 40, title: '시료 준비 · 세포 용해', d: `차가운 PBS로 세척 후 RIPA + inhibitor로 용해, 4 °C 14,000 g 15분 원심분리 (${c.samples}개 시료)` },
+        { day: 1, t: 50, title: '단백질 정량', d: `${c.has('bca') ? 'BCA' : 'Bradford'} assay로 정량 후 레인당 20–30 µg로 맞추고 sample buffer에 95 °C 5분 변성` },
+        { day: 1, t: 90, title: 'SDS-PAGE 전기영동', d: `래더 1 + 양성 대조 1 + 시료 ${c.samples} = ${lanes}레인 → 15-well 겔 ${gels}장, 80 V(stacking) → 120 V` },
+        { day: 1, t: semi && (!wet || shortDay) ? 15 : 90, title: '멤브레인 전이', d: semi && (!wet || shortDay) ? 'Semi-dry transfer 25 V 10–15분 (고분자량 단백질은 효율 확인)' : 'Wet transfer 100 V 60–90분, 4 °C 또는 아이스팩', adj: semi && wet && shortDay },
+        { day: 1, t: 60, title: 'Blocking', d: `${blocking}, 실온 1시간 진탕` },
+        { day: 1, t: primary.t, title: `1차 항체 반응`, d: `anti-${c.target || '타깃'} (제조사 권장 희석, 예: 1:1000), ${primary.label}`, adj: primary.adj },
+        { day: shortDay ? 1 : 2, t: 90, title: '세척 · 2차 항체', d: 'TBST 3회 × 10분 세척 → HRP 2차 항체(예: 1:5000) 실온 1시간 → TBST 3회 세척' },
+        { day: shortDay ? 1 : 2, t: 30, title: 'ECL 검출 · 이미징', d: `ECL 1–5분 반응 후 ${c.has('imager') ? '이미저' : 'X-ray film'}로 노출 시간 단계별 촬영` },
+      ];
+      if (phos) steps.push({ day: shortDay ? 1 : 2, t: 60, title: `Stripping 후 total ${total} 재검출`, d: `같은 멤브레인을 stripping하여 total ${total}과 loading control 확인` + (c.budget === 'low' ? ' (항체·멤브레인 절약)' : '') });
+      return {
+        goal: `${c.purpose || '처리 조건에 따른 단백질 발현 변화 확인'}`,
+        goalSub: `측정 지표: ${c.target || '타깃'} 밴드 강도 (loading control로 정규화)`,
+        needDays: shortDay ? 1 : 2,
+        controls: [
+          ['LOADING', 'Loading control', 'β-actin 또는 GAPDH로 레인 간 단백질 양 보정'],
+          ['NEGATIVE', 'Vehicle / 미처리군', '용매(DMSO 등)만 처리한 동일 조건 시료'],
+          ['POSITIVE', '양성 대조 lysate', `${c.target || '타깃'} 발현이 알려진 세포·처리 조건`],
+          ...(phos ? [['NORMALIZE', `Total ${total}`, `인산화 비율 = ${c.target} / total ${total}`]] : []),
+        ],
+        steps, adj, alerts,
+        extraMaterials: [['Blocking buffer', blocking]],
+        analysis: [
+          'ImageJ(Fiji)로 밴드 densitometry 측정, 배경 차감',
+          phos ? `<code class="f">${esc(c.target)} / total ${esc(total)}</code> 비율 → loading control로 재보정` : `<code class="f">${esc(c.target || '타깃')} / loading control</code> 비율로 정규화`,
+          '대조군 대비 fold change로 표시, 생물학적 반복 n ≥ 3',
+          '두 군 비교는 t-test, 세 군 이상은 one-way ANOVA + 사후검정',
+        ],
+      };
+    },
+  },
+  pcr: {
+    name: 'PCR (RT-qPCR)', sub: '유전자 발현 정량',
+    targetLabel: '타깃 유전자', unit: '샘플 수',
+    example: { target: 'IL6', purpose: 'LPS 처리 후 IL6 mRNA 발현 증가를 대조군과 비교', samples: 6, days: 1, budget: 'mid',
+      have: ['rna','cdna','sybr','primer','water','plate','nano','qpcr','cent'] },
+    inventory: [
+      { id:'rna', name:'RNA 추출 키트', cat:'시약', ess:true, alt:'TRIzol 추출법' },
+      { id:'cdna', name:'cDNA 합성 키트', cat:'시약', ess:true, alt:'Reverse transcriptase + oligo(dT)/random primer' },
+      { id:'sybr', name:'SYBR Green master mix', cat:'시약', ess:true, alt:'TaqMan probe master mix (비용 증가)' },
+      { id:'primer', name:'타깃·reference 프라이머', cat:'시약', ess:true, alt:'Primer-BLAST로 설계 후 주문 (2–3일 소요)' },
+      { id:'water', name:'Nuclease-free water', cat:'시약', ess:true, alt:'DEPC-treated water' },
+      { id:'plate', name:'qPCR plate · seal', cat:'시약', ess:true, alt:'기기 규격에 맞는 strip tube' },
+      { id:'nano', name:'분광광도계 (NanoDrop)', cat:'장비', ess:true, alt:'공용 장비 예약' },
+      { id:'qpcr', name:'Real-time PCR 기기', cat:'장비', ess:true, alt:'공동기기원 예약' },
+      { id:'cent', name:'마이크로 원심분리기', cat:'장비', ess:false },
+    ],
+    build(c) {
+      const adj = []; const alerts = [];
+      const genes = 2, tech = 3;
+      const wells = c.samples * genes * tech + genes * tech + genes * 2;
+      const plates = Math.ceil(wells / 96);
+      const vol = c.budget === 'low' ? 10 : 20;
+      if (c.budget === 'low') adj.push('예산 낮음: 반응 부피 20 µL → 10 µL로 줄여 master mix 절약');
+      if (!c.has('sybr')) adj.push('SYBR Green 미보유: probe 방식은 유전자별 probe가 필요해 비용이 늘어납니다');
+      return {
+        goal: c.purpose || '처리 조건에 따른 유전자 발현 변화 정량',
+        goalSub: `측정 지표: ${c.target || '타깃'} 상대 발현량 (reference gene 기준 2^-ΔΔCt)`,
+        needDays: 1,
+        controls: [
+          ['REFERENCE', 'Reference gene', 'GAPDH 또는 ACTB — 처리에 따라 변하지 않는지 확인'],
+          ['NEGATIVE', 'NTC (no template)', '주형 없이 물만 넣어 오염·primer-dimer 확인'],
+          ['NEGATIVE', 'No-RT control', '역전사 생략 시료로 genomic DNA 오염 확인'],
+          ['BASELINE', 'Vehicle / 미처리군', 'ΔΔCt 계산의 기준 그룹'],
+        ],
+        steps: [
+          { day: 1, t: 60, title: 'RNA 추출', d: `${c.has('rna') ? '추출 키트' : 'TRIzol'}로 ${c.samples}개 시료 RNA 추출, RNase-free 환경 유지` },
+          { day: 1, t: 20, title: 'RNA 정량 · 순도 확인', d: 'A260/280 ≈ 2.0, A260/230 > 1.8 확인, 시료당 동일 양(예: 1 µg) 사용' },
+          { day: 1, t: 60, title: 'cDNA 합성', d: '역전사 반응 (예: 25 °C 10분 → 42–50 °C 30–60분 → 85 °C 5분), No-RT control 함께 준비' },
+          { day: 1, t: 40, title: 'qPCR 반응 준비', d: `${genes}개 유전자 × ${tech} technical replicate, ${wells} wells → 96-well plate ${plates}장, 반응 ${vol} µL`, adj: c.budget === 'low' },
+          { day: 1, t: 90, title: 'qPCR 수행', d: '95 °C 2분 → [95 °C 15초, 60 °C 1분] × 40 cycles → melt curve' },
+          { day: 1, t: 20, title: '데이터 내보내기', d: 'Ct 값과 melt curve 결과를 엑셀로 export' },
+        ],
+        adj, alerts,
+        extraMaterials: [['반응 부피', `${vol} µL / well`]],
+        analysis: [
+          'Melt curve가 단일 peak인지 확인 (비특이 증폭 배제)',
+          '<code class="f">ΔCt = Ct(타깃) − Ct(reference)</code>, <code class="f">ΔΔCt = ΔCt(처리) − ΔCt(대조)</code>',
+          '상대 발현량 <code class="f">2^−ΔΔCt</code>, technical replicate 평균 사용',
+          '생물학적 반복 n ≥ 3, 두 군 비교는 t-test',
+        ],
+      };
+    },
+  },
+  cell: {
+    name: 'Cell culture', sub: '약물 처리 · 세포 생존율',
+    targetLabel: '처리 물질', unit: '처리 조건 수',
+    example: { target: 'Cisplatin', purpose: '약물 농도별 HeLa 세포 생존율 변화와 IC50 확인', samples: 5, days: 3, budget: 'mid',
+      have: ['dmem','fbs','ps','tryp','pbs','p96','cck','drug','co2','bench','reader'] },
+    inventory: [
+      { id:'dmem', name:'배양 배지 (DMEM 등)', cat:'시약', ess:true, alt:'세포주 권장 배지 확인 (ATCC)' },
+      { id:'fbs', name:'FBS', cat:'시약', ess:true, alt:'공용 FBS lot 확인' },
+      { id:'ps', name:'Penicillin-Streptomycin', cat:'시약', ess:false },
+      { id:'tryp', name:'Trypsin-EDTA', cat:'시약', ess:true, alt:'TrypLE' },
+      { id:'pbs', name:'PBS', cat:'시약', ess:true, alt:'DPBS' },
+      { id:'p96', name:'96-well plate', cat:'시약', ess:true, alt:'공용 소모품 확인' },
+      { id:'cck', name:'CCK-8 reagent', cat:'시약', ess:true, alt:'MTT assay (저렴, 용해 단계 추가)' },
+      { id:'drug', name:'처리 물질 · vehicle(DMSO)', cat:'시약', ess:true, alt:'stock 농도와 용매 확인' },
+      { id:'co2', name:'CO₂ 인큐베이터', cat:'장비', ess:true, alt:'공용 인큐베이터' },
+      { id:'bench', name:'클린벤치 (BSC)', cat:'장비', ess:true, alt:'공용 배양실' },
+      { id:'reader', name:'플레이트 리더 (450 nm)', cat:'장비', ess:true, alt:'공동기기원 예약' },
+    ],
+    build(c) {
+      const adj = []; const alerts = [];
+      const useMTT = !c.has('cck') || c.budget === 'low';
+      if (useMTT) adj.push(c.has('cck') ? '예산 낮음: CCK-8 대신 MTT assay 제안 (DMSO 용해 단계 추가)' : 'CCK-8 미보유: MTT assay로 대체');
+      const long = c.days >= 4;
+      const need = long ? 4 : 3;
+      if (c.days < 3) alerts.push(['기간 부족', `세포 부착 24시간 + 처리 24시간이 필요해 최소 3일이 걸립니다. 실험 전날 미리 seeding하거나 기간을 늘려 주세요.`]);
+      if (long) adj.push('기간 4일 이상: 처리 시간을 48시간으로 늘려 효과 관찰');
+      const wells = (c.samples + 1) * 3 + 3;
+      return {
+        goal: c.purpose || '처리 조건에 따른 세포 생존율 변화 확인',
+        goalSub: `측정 지표: ${c.target || '처리 물질'} 농도별 생존율(%) 및 IC50`,
+        needDays: need,
+        controls: [
+          ['NEGATIVE', 'Vehicle 대조군', `${c.target || '물질'}과 같은 농도의 용매(DMSO ≤ 0.1%)만 처리`],
+          ['BLANK', 'Blank well', '세포 없이 배지 + 시약만 — 배경 흡광도 차감'],
+          ['POSITIVE', '양성 대조 (선택)', '세포 사멸이 알려진 물질 처리'],
+        ],
+        steps: [
+          { day: 1, t: 30, title: '세포 상태 확인', d: '70–80% confluency, 오염 여부 현미경 확인' },
+          { day: 1, t: 40, title: '세포 계수 · seeding', d: `Trypsin 처리 후 계수, 96-well에 5×10³ cells/well 분주 — ${c.samples}개 조건 + vehicle + blank, 각 3 well (${wells} wells)` },
+          { day: 1, t: 960, title: '부착 배양', d: '37 °C, 5% CO₂에서 24시간' },
+          { day: 2, t: 30, title: '물질 처리', d: `${c.target || '처리 물질'} ${c.samples}개 농도로 serial dilution 후 처리` },
+          { day: 2, t: 960, title: '처리 후 배양', d: `${long ? '48' : '24'}시간 배양`, adj: long },
+          { day: need, t: useMTT ? 180 : 120, title: useMTT ? 'MTT 반응 · 용해' : 'CCK-8 반응', d: useMTT ? 'MTT 0.5 mg/mL 2–4시간 → 배지 제거 후 DMSO로 formazan 용해' : 'well당 CCK-8 10 µL, 37 °C 1–4시간', adj: useMTT },
+          { day: need, t: 15, title: '흡광도 측정', d: useMTT ? '570 nm (reference 630 nm)' : '450 nm' },
+        ],
+        adj, alerts,
+        extraMaterials: [['분석 시약', useMTT ? 'MTT + DMSO' : 'CCK-8']],
+        analysis: [
+          '<code class="f">생존율(%) = (OD 시료 − OD blank) / (OD vehicle − OD blank) × 100</code>',
+          'GraphPad Prism 등으로 농도-반응 곡선 fitting → IC50 산출',
+          '독립 실험 n ≥ 3, 군간 비교는 one-way ANOVA + Dunnett 검정',
+        ],
+      };
+    },
+  },
+  custom: {
+    name: '기타 실험', sub: '이름을 직접 입력',
+    targetLabel: '측정 대상', unit: '조건 수',
+    example: { target: '', purpose: '', samples: 3, days: 2, budget: 'mid', have: [] },
+    inventory: [],
+    build(c) {
+      return {
+        goal: c.purpose || '실험 목적을 입력하면 이곳에 반영됩니다',
+        goalSub: `측정 지표: ${c.target || '측정 대상'} (세부 지표는 직접 확정 필요)`,
+        needDays: null,
+        controls: [
+          ['NEGATIVE', '음성 대조군', '처리하지 않은 상태 또는 용매만 처리한 조건'],
+          ['POSITIVE', '양성 대조군', '반응이 알려진 조건'],
+          ['REPEAT', '반복 측정', '조건당 기술적 반복 2–3회, 독립 실험 3회 이상'],
+        ],
+        steps: [
+          { day: 1, t: 60, title: '재료 · 시료 준비', d: '필요한 시약과 장비를 확인하고 시료를 준비합니다' },
+          { day: 1, t: 60, title: '조건 처리', d: `${c.samples}개 조건을 처리합니다 (세부 조건은 처리 조건 칸 참고)` },
+          { day: 1, t: 60, title: '측정', d: '대조군과 함께 같은 조건으로 측정합니다' },
+          { day: 1, t: 30, title: '데이터 정리', d: '원자료를 기록하고 대조군 기준으로 정리합니다' },
+        ],
+        adj: [],
+        alerts: [['세부 템플릿 없음', '직접 입력한 실험은 아직 세부 템플릿이 없어 기본 구조만 제공합니다. 구체적인 조건은 문헌과 연구실 프로토콜로 확인하세요.']],
+        extraMaterials: [],
+        analysis: [
+          '대조군 대비 변화량으로 정규화',
+          '독립 실험 n ≥ 3, 두 군은 t-test, 세 군 이상은 ANOVA',
+        ],
+      };
+    },
+  },
+};
+const DAYS = [[1,'1일'],[2,'2일'],[3,'3일'],[4,'4일+'],['x','직접']];
+const BUDGET = [['low','낮음'],['mid','보통'],['high','충분']];
+const BUDGET_LABEL = { low: '예산 낮음', mid: '예산 보통', high: '예산 충분' };
+
+/* ---------- state ---------- */
+/* user-entered items persist when switching experiment type */
+let S = { type: 'wb', customName: '', custom: [], treat: ['Drug A 10 µM', '처리 30분'], cons: [], daysFree: false };
+function loadExample(type) {
+  const ex = TYPES[type].example;
+  Object.assign(S, { type, target: ex.target, purpose: ex.purpose, samples: ex.samples, days: ex.days, daysFree: false, budget: ex.budget, have: new Set(ex.have) });
+}
+loadExample('wb');
+const nameOf = i => i.dyn ? `${i.name} (anti-${S.target || '타깃'})` : i.name;
+const typeName = () => S.type === 'custom' ? (S.customName || '사용자 정의 실험') : TYPES[S.type].name;
+
+/* ---------- inputs ---------- */
+function renderInputs() {
+  const t = TYPES[S.type];
+  $('#types').innerHTML = Object.entries(TYPES).map(([k, v]) =>
+    `<button type="button" class="type${k === 'custom' ? ' other' : ''}" data-type="${k}" aria-pressed="${k === S.type}"><b>${k === 'custom' ? '기타 (직접 입력)' : v.name}</b><span>${v.sub}</span></button>`).join('');
+  $('#customWrap').hidden = S.type !== 'custom';
+  $('#customName').value = S.customName;
+  $('#targetLabel').textContent = t.targetLabel;
+  $('#target').value = S.target; $('#purpose').value = S.purpose;
+  $('#samplesLabel').textContent = t.unit; $('#samples').value = S.samples;
+  [['시약', '#inv-r'], ['장비', '#inv-e']].forEach(([g, sel]) => {
+    $(sel).innerHTML = t.inventory.filter(i => i.cat === g).map(i => {
+      const on = S.have.has(i.id);
+      return `<button type="button" class="chip" data-inv="${i.id}" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span>${esc(nameOf(i))}${i.ess ? ' <span class="ess">필수</span>' : ''}</button>`;
+    }).join('') + S.custom.map((c, n) => c.cat !== g ? '' :
+      `<span class="chip user"><span>${esc(c.name)}</span><span class="lbl">직접</span><button type="button" class="x" data-rmcustom="${n}" aria-label="${esc(c.name)} 삭제">×</button></span>`).join('');
+  });
+  const tagHTML = (arr, key) => arr.map((v, n) => `<span class="chip user"><span>${esc(v)}</span><button type="button" class="x" data-rm="${key}:${n}" aria-label="${esc(v)} 삭제">×</button></span>`).join('');
+  $('#treatList').innerHTML = tagHTML(S.treat, 'treat');
+  $('#consList').innerHTML = tagHTML(S.cons, 'cons');
+  $('#days').innerHTML = DAYS.map(([v, l]) => `<button type="button" data-days="${v}" aria-pressed="${v === 'x' ? S.daysFree : (!S.daysFree && v === S.days)}">${l}</button>`).join('');
+  $('#daysCustomWrap').hidden = !S.daysFree;
+  $('#daysCustom').value = S.days;
+  $('#budget').innerHTML = BUDGET.map(([v, l]) => `<button type="button" data-budget="${v}" aria-pressed="${v === S.budget}">${l}</button>`).join('');
+}
+function markStale() { $('#stale').hidden = false; }
+
+$('#types').addEventListener('click', e => {
+  const b = e.target.closest('[data-type]'); if (!b || b.dataset.type === S.type) return;
+  loadExample(b.dataset.type); renderInputs(); generate(true);
+});
+$('#inventory').addEventListener('click', e => {
+  const b = e.target.closest('[data-inv]'); if (!b) return;
+  const id = b.dataset.inv; S.have.has(id) ? S.have.delete(id) : S.have.add(id);
+  renderInputs(); markStale();
+});
+$('#days').addEventListener('click', e => {
+  const b = e.target.closest('[data-days]'); if (!b) return;
+  if (b.dataset.days === 'x') S.daysFree = true; else { S.daysFree = false; S.days = +b.dataset.days; }
+  renderInputs(); markStale();
+});
+$('#daysCustom').addEventListener('change', e => { S.days = Math.max(1, Math.min(60, Math.round(+e.target.value) || 1)); renderInputs(); markStale(); });
+$('#customName').addEventListener('input', e => { S.customName = e.target.value.trim(); markStale(); });
+/* free-entry additions */
+function addCustom(cat) {
+  const inp = $(cat === '시약' ? '#add-r' : '#add-e'); const v = inp.value.trim(); if (!v) return;
+  S.custom.push({ name: v.slice(0, 60), cat }); inp.value = ''; renderInputs(); markStale();
+  $(cat === '시약' ? '#add-r' : '#add-e').focus();
+}
+function addToList(key) {
+  const inp = $('#add-' + key); const v = inp.value.trim(); if (!v) return;
+  S[key].push(v.slice(0, 80)); inp.value = ''; renderInputs(); markStale(); $('#add-' + key).focus();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-add]'); if (a) return addCustom(a.dataset.add);
+  const l = e.target.closest('[data-addlist]'); if (l) return addToList(l.dataset.addlist);
+  const rc = e.target.closest('[data-rmcustom]'); if (rc) { S.custom.splice(+rc.dataset.rmcustom, 1); renderInputs(); return markStale(); }
+  const r = e.target.closest('[data-rm]'); if (r) { const [k, n] = r.dataset.rm.split(':'); S[k].splice(+n, 1); renderInputs(); markStale(); }
+});
+[['#add-r', () => addCustom('시약')], ['#add-e', () => addCustom('장비')], ['#add-treat', () => addToList('treat')], ['#add-cons', () => addToList('cons')]]
+  .forEach(([sel, fn]) => $(sel).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fn(); } }));
+$('#budget').addEventListener('click', e => { const b = e.target.closest('[data-budget]'); if (!b) return; S.budget = b.dataset.budget; renderInputs(); markStale(); });
+$('#target').addEventListener('input', e => { S.target = e.target.value.trim(); markStale(); });
+$('#target').addEventListener('change', () => renderInputs());
+$('#purpose').addEventListener('input', e => { S.purpose = e.target.value.trim(); markStale(); });
+const setSamples = v => { S.samples = Math.max(1, Math.min(96, Math.round(v) || 1)); $('#samples').value = S.samples; markStale(); };
+$('#samples').addEventListener('change', e => setSamples(+e.target.value));
+$('#sMinus').addEventListener('click', () => setSamples(S.samples - 1));
+$('#sPlus').addEventListener('click', () => setSamples(S.samples + 1));
+$('#genBtn').addEventListener('click', () => generate(true));
+$('#regen').addEventListener('click', () => generate(true));
+
+/* ---------- result ---------- */
+let lastText = '';
+function generate(animate) {
+  const t = TYPES[S.type];
+  const ctx = { ...S, has: id => S.have.has(id) };
+  const r = t.build(ctx);
+  const missing = t.inventory.filter(i => i.ess && !S.have.has(i.id));
+  const workMin = r.steps.filter(s => s.t < 600).reduce((a, s) => a + s.t, 0);
+  const unknownDays = r.needDays == null;
+  const fits = unknownDays || r.needDays <= S.days;
+  const title = `${typeName()} 프로토콜 초안${S.target ? ' — ' + S.target : ''}`;
+  const userItems = S.custom;
+
+  const alertHTML = [
+    ...r.alerts.map(([h, b]) => `<div class="alert warn"><b>${esc(h)}</b>${esc(b)}</div>`),
+    missing.length ? `<div class="alert warn"><b>필수 항목 ${missing.length}개 미보유</b><ul>${missing.map(i => `<li>${esc(nameOf(i))} → ${esc(i.alt || '구매 필요')}</li>`).join('')}</ul></div>` : '',
+    S.cons.length ? `<div class="alert info"><b>직접 입력한 제약 조건 (자동 반영 안 됨, 직접 검토)</b><ul>${S.cons.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '',
+    r.adj.length ? `<div class="alert info"><b>제약 조건 반영</b><ul>${r.adj.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '',
+  ].join('');
+
+  const matRows = t.inventory.filter(i => i.ess || S.have.has(i.id)).map(i => {
+    const have = S.have.has(i.id);
+    const nm = nameOf(i);
+    return `<tr><td class="item">${esc(nm)}${!have && i.alt ? `<span class="alt">대안: ${esc(i.alt)}</span>` : ''}</td><td>${i.cat}</td><td><span class="st ${have ? 'have' : i.ess ? 'miss' : 'opt'}">${have ? '보유' : i.ess ? '준비 필요' : '선택'}</span></td></tr>`;
+  }).join('') + userItems.map(c => `<tr><td class="item">${esc(c.name)}<span class="alt">직접 입력</span></td><td>${c.cat}</td><td><span class="st have">보유</span></td></tr>`).join('') + r.extraMaterials.map(([a, b]) => `<tr><td class="item">${esc(a)}</td><td>조건</td><td>${esc(b)}</td></tr>`).join('');
+
+  let lastDay = 0, idx = 0;
+  const stepHTML = r.steps.map(s => {
+    let head = '';
+    if (s.day !== lastDay) { lastDay = s.day; head = `<li class="day">DAY ${s.day}</li>`; }
+    idx++;
+    return head + `<li class="step"><input type="checkbox" id="st${idx}" aria-label="${esc(s.title)} 완료"><label for="st${idx}"><b>${idx}. ${esc(s.title)}</b>${s.adj ? '<span class="adj">조정됨</span>' : ''}<div class="d">${esc(s.d)}</div></label><span class="dur">${fmt(s.t)}</span></li>`;
+  }).join('');
+
+  $('#doc').innerHTML = `
+    <div class="doc-h">
+      <span class="eyebrow">PROTOCOL DRAFT · v0.1</span>
+      <h2>${esc(title)}</h2>
+      <div class="meta">
+        <span class="pill ${fits ? 'ok' : 'warn'}">${unknownDays ? `기간 ${S.days}일 · 직접 확인` : fits ? `기간 내 가능 · ${r.needDays}일` : `기간 조정 필요 · 최소 ${r.needDays}일`}</span>
+        <span class="pill">실작업 약 ${fmt(workMin)}</span>
+        <span class="pill">${esc(t.unit)} ${S.samples}</span>
+        <span class="pill">${BUDGET_LABEL[S.budget]}</span>
+        <span class="pill ${missing.length ? 'warn' : 'ok'}">${missing.length ? `준비 필요 ${missing.length}` : '필수 재료 모두 보유'}</span>
+      </div>
+      <div class="tools"><button class="tbtn" type="button" id="copyBtn">텍스트로 복사</button><button class="tbtn" type="button" id="resetBtn">예시 값으로 되돌리기</button></div>
+    </div>
+    <nav class="tabs" aria-label="프로토콜 목차">
+      <a href="#s-goal">실험 목표</a><a href="#s-mat">필요 재료</a><a href="#s-ctrl">대조군 설정</a><a href="#s-steps">실험 절차</a><a href="#s-ana">결과 분석</a><a href="#s-lit">문헌 근거</a>
+    </nav>
+    ${alertHTML ? `<div class="alerts">${alertHTML}</div>` : ''}
+    <section class="sec" id="s-goal"><div class="sec-h"><span class="k">01</span><h3>실험 목표</h3></div>
+      <p class="goal">${esc(r.goal)}</p><p class="goal-sub">${esc(r.goalSub)}</p>
+      ${S.treat.length ? `<div class="treat">처리 조건: ${S.treat.map(v => `<span class="pill">${esc(v)}</span>`).join('')}</div>` : ''}</section>
+    <section class="sec" id="s-mat"><div class="sec-h"><span class="k">02</span><h3>필요 재료</h3></div>
+      <div class="tbl-wrap"><table><thead><tr><th style="width:62%">품목</th><th>구분</th><th>상태</th></tr></thead><tbody>${matRows}</tbody></table></div></section>
+    <section class="sec" id="s-ctrl"><div class="sec-h"><span class="k">03</span><h3>대조군 설정</h3></div>
+      <div class="ctrls">${r.controls.map(([tag, h, d]) => `<div class="ctrl"><span class="tag">${tag}</span><b>${esc(h)}</b><span>${esc(d)}</span></div>`).join('')}</div></section>
+    <section class="sec" id="s-steps"><div class="sec-h"><span class="k">04</span><h3>실험 절차</h3></div>
+      <div class="progress"><span id="prog">0 / ${idx} 완료</span><div class="bar"><i id="progBar"></i></div></div>
+      <ol class="steps">${stepHTML}</ol></section>
+    <section class="sec" id="s-ana"><div class="sec-h"><span class="k">05</span><h3>결과 분석 방법</h3></div>
+      <ul class="ana">${r.analysis.map(a => `<li>${a}</li>`).join('')}</ul></section>
+    <section class="sec" id="s-lit"><div class="sec-h"><span class="k">+</span><h3>문헌 근거</h3></div>
+      <div class="lit"><b>PubMed 연동 예정</b><span style="font-size:14px">향후 버전에서 이 프로토콜의 조건별 근거 논문과 참고 자료를 함께 보여줍니다.</span>
+      <div class="sk" style="width:85%"></div><div class="sk" style="width:65%"></div><div class="sk" style="width:75%"></div></div></section>`;
+
+  const total = idx;
+  $('#doc').querySelectorAll('.step input').forEach(cb => cb.addEventListener('change', () => {
+    cb.closest('.step').classList.toggle('done', cb.checked);
+    const n = $('#doc').querySelectorAll('.step input:checked').length;
+    $('#prog').textContent = `${n} / ${total} 완료`; $('#progBar').style.width = `${n / total * 100}%`;
+  }));
+  $('#copyBtn').addEventListener('click', copyText);
+  $('#resetBtn').addEventListener('click', () => { loadExample(S.type); renderInputs(); generate(true); });
+
+  lastText = [
+    `[ProtocolAI 초안] ${title}`, `기간 ${S.days}일 / ${t.unit} ${S.samples} / ${BUDGET_LABEL[S.budget]}`, '',
+    '01 실험 목표', r.goal, r.goalSub, ...(S.treat.length ? ['처리 조건: ' + S.treat.join(', ')] : []), ...(S.cons.length ? ['기타 제약 조건: ' + S.cons.join(', ')] : []), '',
+    '02 필요 재료', ...t.inventory.filter(i => i.ess || S.have.has(i.id)).map(i => `- ${nameOf(i)}: ${S.have.has(i.id) ? '보유' : i.ess ? '준비 필요' : '선택'}`),
+    ...userItems.map(c => `- ${c.name}: 보유 (직접 입력)`),
+    ...r.extraMaterials.map(([a, b]) => `- ${a}: ${b}`), '',
+    '03 대조군 설정', ...r.controls.map(([, h, d]) => `- ${h}: ${d}`), '',
+    '04 실험 절차', ...r.steps.map((s, i) => `Day ${s.day} | ${i + 1}. ${s.title} (${fmt(s.t)}) — ${s.d}`), '',
+    '05 결과 분석', ...r.analysis.map(a => '- ' + a.replace(/<[^>]+>/g, '')),
+    '', '※ 규칙 기반 예시 초안 (ProtocolAI 프로토타입). 실제 실험 전 검토 필요.',
+  ].join('\n');
+
+  $('#stale').hidden = true;
+  if (animate) {
+    const o = document.createElement('div'); o.className = 'gen-overlay'; o.textContent = '조건을 반영해 초안 구성 중…';
+    $('#doc').appendChild(o); setTimeout(() => o.remove(), 550);
+  }
+}
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 1800);
+}
+function copyText() {
+  try {
+    navigator.clipboard.writeText(lastText).then(() => toast('프로토콜을 복사했습니다'), fallback);
+  } catch (e) { fallback(); }
+  function fallback() {
+    const ta = document.createElement('textarea'); ta.value = lastText; ta.style.cssText = 'position:fixed;left:-9999px';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('프로토콜을 복사했습니다'); } catch (e) { toast('복사하지 못했습니다. 직접 선택해 복사하세요.'); }
+    ta.remove();
+  }
+}
+
+renderInputs();
+generate(false);
+})();
+</script>
+
+</body>
+</html>
